@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Math Score Predictor</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; color: #172033; }
+    h1 { margin-bottom: .4rem; }
+    p { color: #536078; }
+    form { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+    label { display: grid; gap: .4rem; font-weight: 600; }
+    input, select, button { box-sizing: border-box; width: 100%; padding: .7rem; border: 1px solid #cbd3df; border-radius: 6px; font: inherit; }
+    button { grid-column: 1 / -1; background: #2457d6; color: white; border: 0; cursor: pointer; font-weight: 700; }
+    #result { margin-top: 1rem; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <h1>Student Math Score Predictor</h1>
+  <p>Enter the student's background and reading/writing scores to estimate their math score.</p>
+  <form id="prediction-form">
+    {% for column in categorical_columns %}
+    <label for="{{ column }}">{{ column.replace('_', ' ').title() }}
+      <select id="{{ column }}" name="{{ column }}" required>
+        {% for value in categories[column] %}
+        <option value="{{ value }}">{{ value }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% endfor %}
+    {% for column in numerical_columns %}
+    <label for="{{ column }}">{{ column.replace('_', ' ').title() }} (0–100)
+      <input id="{{ column }}" name="{{ column }}" type="number" min="0" max="100" step="any" required>
+    </label>
+    {% endfor %}
+    <button type="submit">Predict math score</button>
+  </form>
+  <p id="result" role="status" aria-live="polite"></p>
+  <script>
+    const form = document.getElementById("prediction-form");
+    const result = document.getElementById("result");
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      result.textContent = "Predicting…";
+      const payload = Object.fromEntries(new FormData(form).entries());
+      for (const key of ["reading_score", "writing_score"]) {
+        payload[key] = Number(payload[key]);
+      }
+      try {
+        const response = await fetch("/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error || "Prediction failed.");
+        result.textContent = `Estimated math score: ${body.predicted_math_score}`;
+      } catch (error) {
+        result.textContent = error.message;
+      }
+    });
+  </script>
+</body>
+</html>
